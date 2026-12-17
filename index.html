@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TDC Label Print</title>
+<style>
+  :root { --bg:#faf6f1; --card:#fff; --ink:#241c1a; --mut:#7a6d68; --acc:#c8102e; --acc-d:#a30d25; --ok:#12805c; --bad:#c62828; --line:#e8dfd8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.45 system-ui,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+
+  /* three columns: scene image | inputs | flow instructions */
+  .layout { display:grid; grid-template-columns:minmax(260px,31%) minmax(380px,1fr) minmax(250px,25%); min-height:100vh; }
+
+  .scene { position:sticky; top:0; height:100vh; overflow:hidden; background:#2a2320; }
+  .bg { position:absolute; inset:0; background-size:cover; background-position:3% top; background-repeat:no-repeat; transition:opacity .7s ease; }
+  .bg.off { background-image:url(assets/helper-off.jpg); }
+  .bg.on  { background-image:url(assets/helper-on.jpg); opacity:0; }
+  .scene.up .bg.on { opacity:1; }
+
+  .center { width:100%; max-width:760px; margin:0 auto; padding:28px clamp(16px,3vw,40px) 40px; }
+  .brand { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:18px; }
+  .brand h1 { font-size:1.6rem; margin:0; letter-spacing:-.01em; }
+  .brand h1 b { color:var(--acc); }
+  .brand span { color:var(--mut); font-size:.9rem; }
+
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 20px; margin-bottom:16px; box-shadow:0 1px 2px rgba(60,30,20,.04); }
+  .card h2 { font-size:.78rem; text-transform:uppercase; letter-spacing:.08em; color:var(--mut); margin:0 0 6px; }
+  label { display:block; font-size:.9rem; font-weight:500; margin:12px 0 5px; }
+  input[type=text], input[type=number], select { width:100%; padding:11px 12px; font:inherit; background:#fff; color:var(--ink); border:1px solid #d9cec6; border-radius:8px; }
+  input:focus, select:focus { outline:2px solid rgba(200,16,46,.35); border-color:var(--acc); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 14px; }
+  .grid2 > div:last-child { grid-column:1 / -1; }
+  button { font:inherit; font-weight:600; padding:11px 20px; border:0; border-radius:8px; background:var(--acc); color:#fff; cursor:pointer; transition:background .15s; }
+  button:hover:not(:disabled) { background:var(--acc-d); }
+  button.sec { background:#efe7e1; color:var(--ink); font-weight:500; }
+  button.sec:hover:not(:disabled) { background:#e4d9d1; }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-top:14px; }
+  .status { display:inline-flex; align-items:center; gap:7px; font-size:.9rem; }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--mut); }
+  .dot.ok { background:var(--ok); } .dot.bad { background:var(--bad); }
+  .notice { display:flex; gap:14px; align-items:center; flex-wrap:wrap; padding:14px 16px; border-radius:12px; background:#fff1f2; color:#7a1c14; border:1px solid #f5c2bd; margin-bottom:16px; }
+  .notice a.btn { display:inline-block; padding:10px 18px; border-radius:8px; background:var(--acc); color:#fff; font-weight:600; text-decoration:none; }
+  .notice small { display:block; flex-basis:100%; font-size:.8rem; opacity:.8; }
+  #lastId { font-size:1.05rem; }
+  #preview { margin-top:16px; text-align:center; padding:14px; background:#fbf8f5; border:1px dashed #d9cec6; border-radius:10px; }
+  #qrBox { display:inline-block; width:170px; height:170px; background:#fff; }
+  #qrText { font:13px/1.4 Consolas,monospace; word-break:break-all; margin-top:6px; }
+  #qrMore { font-size:.85rem; color:var(--mut); }
+  #log { background:#1d1715; color:#e6d9d1; font:12px/1.5 Consolas,monospace; padding:10px 12px; border-radius:8px; height:120px; overflow:auto; white-space:pre-wrap; }
+  .hidden { display:none; }
+
+  .flow-col { position:sticky; top:0; height:100vh; overflow:auto; padding:30px 26px; background:#fff; border-left:1px solid var(--line); }
+  .flow-col h2 { font-size:.78rem; text-transform:uppercase; letter-spacing:.08em; color:var(--mut); margin:0 0 18px; }
+  .flow { list-style:none; margin:0; padding:0; }
+  .flow li { display:flex; gap:14px; position:relative; padding-bottom:26px; opacity:.5; transition:opacity .3s; }
+  .flow li:not(:last-child)::before { content:""; position:absolute; left:15px; top:34px; bottom:2px; width:2px; background:var(--line); }
+  .flow .n { flex:0 0 32px; height:32px; border-radius:50%; background:#efe7e1; color:var(--mut); display:grid; place-items:center; font-weight:700; font-size:.9rem; transition:background .3s; }
+  .flow b { display:block; font-size:.98rem; }
+  .flow small { display:block; color:var(--mut); font-size:.83rem; line-height:1.35; margin-top:2px; }
+  .flow li.cur, .flow li.done { opacity:1; }
+  .flow li.cur .n { background:var(--acc); color:#fff; box-shadow:0 0 0 5px rgba(200,16,46,.15); }
+  .flow li.done .n { background:var(--ok); color:#fff; font-size:0; }
+  .flow li.done .n::after { content:"\2713"; font-size:1rem; }
+  .flow li.done:not(:last-child)::before { background:var(--ok); }
+
+  @media (max-width:1100px) {
+    .layout { grid-template-columns:minmax(220px,32%) 1fr; }
+    .flow-col { grid-column:1 / -1; position:static; height:auto; border-left:0; border-top:1px solid var(--line); }
+  }
+  @media (max-width:760px) {
+    .layout { grid-template-columns:1fr; }
+    .scene { position:relative; height:min(78vw,340px); }
+    .bg { background-position:center top; }
+    .grid2 { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <aside class="scene" id="scene" role="img" aria-label="Printer helper is not running, download and run the printer helper first">
+    <div class="bg off"></div>
+    <div class="bg on"></div>
+  </aside>
+
+  <main class="center">
+    <div class="brand"><h1>TDC <b>Label</b> Print</h1><span>Leadframe QR labels &middot; TSC TE200</span></div>
+
+    <div id="noHelper" class="notice hidden">
+      <a class="btn" href="/download/helper" download id="dlHelper">Download print helper</a>
+      <span>Double-click the file and keep its window open, then press <em>Refresh printers</em>.</span>
+      <small id="noHelperWhy"></small>
+    </div>
+
+    <section class="card">
+      <h2>1. Printer</h2>
+      <label for="prn">Windows printer</label>
+      <select id="prn"></select>
+      <div class="row">
+        <button id="refreshPrn" class="sec">Refresh printers</button>
+        <span class="status"><span id="dot" class="dot"></span><span id="state">Checking helper…</span></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. Label</h2>
+      <div class="grid2">
+        <div><label for="inp">Part number</label>
+          <input type="text" id="inp" maxlength="32" autocomplete="off" placeholder="e.g. 4200001"></div>
+        <div><label for="lot">Lot / batch number</label>
+          <input type="text" id="lot" maxlength="32" autocomplete="off" placeholder="e.g. LN0000000001"></div>
+        <div><label for="qty">Qty (1-100)</label>
+          <input type="number" id="qty" min="1" max="100" step="1" value="1" inputmode="numeric"></div>
+      </div>
+      <div class="row">
+        <button id="getId">Get ID</button>
+        <strong id="lastId">-</strong>
+      </div>
+      <div id="preview" class="hidden">
+        <div id="qrBox"></div>
+        <div id="qrText"></div>
+        <div id="qrMore"></div>
+      </div>
+      <div class="row">
+        <button id="send" disabled>Print</button>
+        <span id="printHint" style="font-size:.85rem;color:var(--mut)"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Activity log</h2>
+      <div id="log"></div>
+    </section>
+  </main>
+
+  <aside class="flow-col">
+    <h2>How to print</h2>
+    <ol class="flow" id="flow">
+      <li><span class="n">1</span><div><b>Run the print helper</b><small>Download it from this page, double-click it and keep its window open. One time per PC session.</small></div></li>
+      <li><span class="n">2</span><div><b>Choose the printer</b><small>Pick your TSC TE200 in the list. Press Refresh printers if it is missing.</small></div></li>
+      <li><span class="n">3</span><div><b>Enter the details</b><small>Part number, lot / batch number and how many labels you need.</small></div></li>
+      <li><span class="n">4</span><div><b>Get ID</b><small>The server reserves unique IDs and the QR preview appears. Check it looks right.</small></div></li>
+      <li><span class="n">5</span><div><b>Print</b><small>One label is printed for each ID. Then start the next lot.</small></div></li>
+    </ol>
+  </aside>
+
+</div>
+
+<script src="vendor/qrcode.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const logEl = $('log');
+  const log = m => { logEl.textContent += new Date().toLocaleTimeString() + '  ' + m + '\n'; logEl.scrollTop = logEl.scrollHeight; };
+
+  // Local print helper (helper/TDC-Print-Helper.template.bat, downloaded from the page). Page and helper talk over http://127.0.0.1.
+  const HELPER = 'http://127.0.0.1:9101';
+
+  const qrReady = typeof qrcode === 'function';
+  if (!qrReady) {
+    $('getId').disabled = true;
+    log('QR library failed to load (vendor/qrcode.js). Restart the server with the latest server.js and reload the page.');
+  }
+
+  let helperUp = false;
+
+  // left-hand picture follows the helper state
+  function setScene(up) {
+    $('scene').classList.toggle('up', up);
+    $('scene').setAttribute('aria-label', up ? 'Connected, you may proceed to print' : 'Printer helper is not running, download and run the printer helper first');
+  }
+  for (const f of ['assets/helper-off.jpg', 'assets/helper-on.jpg']) new Image().src = f; // preload so the swap is instant
+  let issued = null; // {ids, qrs} from the server, waiting to be printed
+
+  function setState(txt, cls) { $('state').textContent = txt; $('dot').className = 'dot ' + (cls || ''); }
+  // highlight where the user is in the right-hand flow: done / current / upcoming
+  const flowSteps = [...document.querySelectorAll('#flow li')];
+  function updateFlow() {
+    const done = [helperUp, helperUp && !!$('prn').value, ok($('inp').value.trim()) && ok($('lot').value.trim()) && !!qtyVal(), !!issued, false];
+    const cur = done.indexOf(false);
+    flowSteps.forEach((li, i) => { li.classList.toggle('done', done[i]); li.classList.toggle('cur', i === cur); });
+  }
+  for (const id of ['inp', 'lot', 'qty']) $(id).addEventListener('input', () => updateFlow());
+
+  function refresh() {
+    updateFlow();
+    const ready = helperUp && !!$('prn').value;
+    const canPrint = !!issued && ready;
+    $('send').disabled = !canPrint;
+    $('printHint').textContent = canPrint ? '' : !issued ? 'Get an ID first.' : 'Start the print helper and choose a printer.';
+  }
+
+  function setState(txt, cls) { $('state').textContent = txt; $('dot').className = 'dot ' + (cls || ''); }
+
+  async function loadPrinters() {
+    $('refreshPrn').disabled = true; setState('Checking helper…');
+    try {
+      const r = await fetch(HELPER + '/printers');
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.status);
+      const keep = $('prn').value || localStorage.getItem('printer');
+      $('prn').innerHTML = '<option value="">- choose a printer -</option>';
+      for (const p of j.printers) { const o = document.createElement('option'); o.value = p.Name; o.textContent = p.Name + (p.Default ? ' (default)' : ''); $('prn').append(o); }
+      const tsc = j.printers.find(p => /TSC|TE200/i.test(p.Name));
+      $('prn').value = [keep, tsc && tsc.Name].find(n => n && j.printers.some(p => p.Name === n)) || ''; // never guess: raw TSPL sent to a normal printer prints garbage
+      helperUp = true; setScene(true); $('noHelper').classList.add('hidden');
+      setState(tsc ? 'Helper OK, TSC printer found' : 'Helper OK, but no TSC printer installed in Windows', tsc ? 'ok' : 'bad');
+      log(`Helper OK: ${j.printers.length} printer(s)${tsc ? '' : '; none looks like a TSC (install the TSC driver)'}.`);
+    } catch (e) {
+      helperUp = false; setScene(false); $('prn').innerHTML = '<option value="">-</option>';
+      $('noHelper').classList.remove('hidden'); $('noHelperWhy').textContent = e.message;
+      setState('Helper not reachable', 'bad');
+      log('Helper not reachable: ' + e.message);
+    }
+    $('refreshPrn').disabled = false; refresh();
+  }
+  $('refreshPrn').addEventListener('click', loadPrinters);
+  $('prn').addEventListener('change', () => { localStorage.setItem('printer', $('prn').value); refresh(); });
+
+  const ok = v => /^[A-Za-z0-9-]{1,32}$/.test(v);
+  const today = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())}`; };
+  const FIXED = '18000';
+  // part-uid,lot-uid,YYYY/MM/DD,18000 where uid is the numeric part of the server ID
+  const qrFor = (id, part, lot, date) => { const uid = id.slice(id.lastIndexOf('-') + 1); return `${part}-${uid},${lot}-${uid},${date},${FIXED}`; };
+  // the QR text wrapped for the label: "part-uid," / "lot-uid," / "date,18000"
+  const lines = qr => { const f = qr.split(','); return [f[0] + ',', f[1] + ',', f[2] + ',' + f[3]]; };
+  const fill = (tpl, id, qr) => { const L = lines(qr); return tpl.replaceAll('{QR}', qr).replaceAll('{ID}', id).replaceAll('{L1}', L[0]).replaceAll('{L2}', L[1]).replaceAll('{L3}', L[2]); };
+  // TSPL for the TSC TE200: 50x15 mm label, 3 mm gap, QR at left, same text on 3 lines at right.
+  const TEMPLATE = [
+    'SIZE 50 mm,15 mm', 'GAP 3 mm,0', 'DIRECTION 1', 'REFERENCE 0,0', 'CLS',
+    'QRCODE 16,16,L,3,A,0,"{QR}"',
+    'TEXT 118,20,"2",0,1,1,"{L1}"', 'TEXT 118,48,"2",0,1,1,"{L2}"', 'TEXT 118,76,"2",0,1,1,"{L3}"',
+    'PRINT 1,1',
+  ].join('\n');
+  const qtyVal = () => { const v = $('qty').value; return /^[0-9]+$/.test(v) && +v >= 1 && +v <= 100 ? +v : null; };
+
+  function setIssued(ids, part, lot) {
+    const date = today();
+    issued = ids && { ids, qrs: ids.map(id => qrFor(id, part, lot, date)) };
+    $('lastId').textContent = !ids ? '-' : ids.length === 1 ? ids[0] : `${ids[0]} to ${ids[ids.length - 1]} (${ids.length} labels)`;
+    if (ids && Math.max(...issued.qrs.flatMap(lines).map(l => l.length)) > 23) log('Warning: text is longer than 23 characters per line, so it will run off the label edge (the QR may not fit either). Use shorter part/lot numbers.');
+    $('preview').classList.toggle('hidden', !ids);
+    if (ids) {
+      try {
+        const q = qrcode(0, 'M'); q.addData(issued.qrs[0]); q.make();
+        $('qrBox').innerHTML = q.createSvgTag({ scalable: true, margin: 2 });
+        $('qrBox').firstChild.setAttribute('style', 'width:100%;height:100%');
+      } catch (e) { $('qrBox').textContent = ''; log('QR preview failed: ' + e.message); }
+      $('qrText').textContent = issued.qrs[0];
+      $('qrMore').textContent = ids.length > 1 ? `Label 1 of ${ids.length}; last is ${issued.qrs[ids.length - 1]}` : '';
+    }
+    refresh();
+  }
+  for (const id of ['inp', 'lot', 'qty']) $(id).addEventListener('input', () => { if (issued) setIssued(null); }); // IDs belong to the old values
+
+  $('getId').addEventListener('click', async () => {
+    const part = $('inp').value.trim(), lot = $('lot').value.trim();
+    if (!ok(part)) { log('Part number must be 1-32 letters, digits or "-".'); return; }
+    if (!ok(lot)) { log('Lot / batch number must be 1-32 letters, digits or "-".'); return; }
+    const qty = qtyVal();
+    if (!qty) { log('Qty must be a whole number from 1 to 100.'); return; }
+    $('getId').disabled = true;
+    try {
+      const r = await fetch('/api/next', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ input: part, qty }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.status);
+      setIssued(j.ids, part, lot);
+      log(`Server issued ${j.ids[0]} to ${j.ids[j.ids.length - 1]} (${j.ids.length}).`);
+    } catch (e) { setIssued(null); log('Get ID failed: ' + e.message); }
+    $('getId').disabled = !qrReady;
+  });
+
+  $('send').addEventListener('click', async () => {
+    if (!issued || !helperUp) return;
+    $('send').disabled = true;
+    try {
+      const tpl = TEMPLATE;
+      const data = issued.ids.map((id, k) => fill(tpl, id, issued.qrs[k]).replace(/\r?\n/g, '\r\n') + '\r\n').join('');
+      const r = await fetch(HELPER + '/print', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ printer: $('prn').value, data }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || r.status);
+      log(`Sent ${issued.ids.length} label(s), ${issued.ids[0]} to ${issued.ids[issued.ids.length - 1]} (${data.length} bytes) to ${$('prn').value}.`);
+      setIssued(null); // one ID, one print; failures above keep the ID for retry
+    } catch (e) { log('Print failed: ' + e.message + ' (ID kept, you can retry)'); }
+    refresh();
+  });
+
+  loadPrinters();
+  refresh();
+})();
+</script>
+</body>
+</html>
